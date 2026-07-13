@@ -557,20 +557,39 @@
 
   async function loadScores(month){
     const raw = await storageGet('scores:' + month, false);
-    if(raw){ try{ scores = JSON.parse(raw); return; }catch(e){} }
+    if(raw){ try{ scores = JSON.parse(raw); migrateScores(); return; }catch(e){} }
     scores = {};
   }
   async function saveScores(){ await storageSet('scores:' + currentMonth, JSON.stringify(scores), false); }
 
+  // Older saves stored one number per category (e.g. sel.desktop = 10).
+  // Now a category can have several levels ticked at once, so it's stored
+  // as an array (e.g. sel.desktop = [5,10]) and the deductions add up.
+  function migrateScores(){
+    for(const id in scores){
+      const sel = scores[id] && scores[id].sel;
+      if(!sel) continue;
+      for(const key in sel){
+        if(typeof sel[key] === 'number'){ sel[key] = sel[key] ? [sel[key]] : []; }
+      }
+    }
+  }
   function ensureEntry(id){
     if(!scores[id]) scores[id] = { sel:{}, note:'' };
     return scores[id];
+  }
+  function catArr(entry, key){
+    const v = entry.sel[key];
+    return Array.isArray(v) ? v : (v ? [v] : []);
+  }
+  function catSum(entry, key){
+    return catArr(entry, key).reduce((a,b)=> a+b, 0);
   }
   function computeScore(id){
     const e = scores[id];
     if(!e) return 100;
     let total = 100;
-    for(const c of CATEGORIES){ const v = e.sel[c.key]; if(v) total -= v; }
+    for(const c of CATEGORIES){ total -= catSum(e, c.key); }
     return Math.max(0, total);
   }
   function groupByRoom(){
@@ -603,15 +622,16 @@
     const score = computeScore(p.id);
     const b = band(score);
     const catRows = CATEGORIES.map(c => {
-      const curVal = entry.sel[c.key] || 0;
-      const okSelected = curVal === 0 ? 'selected' : '';
+      const selArr = catArr(entry, c.key);
+      const sum = catSum(entry, c.key);
+      const okSelected = selArr.length === 0 ? 'selected' : '';
       const btns = [
         `<button type="button" class="opt-btn ok ${okSelected}" data-id="${p.id}" data-cat="${c.key}" data-d="0">OK<span class="d">0</span></button>`
       ].concat(c.levels.map(lv => {
-        const sel = curVal === lv.d ? 'selected' : '';
+        const sel = selArr.includes(lv.d) ? 'selected' : '';
         return `<button type="button" class="opt-btn sel-${lv.d} ${sel}" data-id="${p.id}" data-cat="${c.key}" data-d="${lv.d}">${lv.t}<span class="d">−${lv.d}</span></button>`;
       })).join('');
-      const curLabel = curVal ? `<span class="cur" style="color:${curVal>=15?'var(--fail)':'var(--caution)'}">−${curVal}</span>` : '';
+      const curLabel = sum ? `<span class="cur" style="color:${sum>=15?'var(--fail)':'var(--caution)'}">−${sum}</span>` : '';
       return `<div class="cat-row"><div class="cat-label">${c.label} ${curLabel}</div><div class="btn-row">${btns}</div></div>`;
     }).join('');
 
@@ -676,7 +696,7 @@
     for(const room of order){
       for(const p of groups[room]){
         const entry = ensureEntry(p.id);
-        const vals = CATEGORIES.map(c => entry.sel[c.key] ? ('-' + entry.sel[c.key]) : '');
+        const vals = CATEGORIES.map(c => { const s = catSum(entry, c.key); return s ? ('-' + s) : ''; });
         rows.push([currentMonth, p.room, p.bed, p.name, ...vals, computeScore(p.id), entry.note||'']);
       }
     }
@@ -688,8 +708,13 @@
     if(btn){
       const id = btn.dataset.id, cat = btn.dataset.cat, d = parseInt(btn.dataset.d, 10);
       const entry = ensureEntry(id);
-      if(d === 0){ delete entry.sel[cat]; }
-      else { entry.sel[cat] = (entry.sel[cat] === d) ? undefined : d; if(entry.sel[cat] === undefined) delete entry.sel[cat]; }
+      if(d === 0){ entry.sel[cat] = []; }
+      else {
+        const arr = catArr(entry, cat);
+        const idx = arr.indexOf(d);
+        if(idx >= 0){ arr.splice(idx, 1); } else { arr.push(d); }
+        entry.sel[cat] = arr;
+      }
       await saveScores();
       updateOneRoomCard(id);
       return;
@@ -850,9 +875,16 @@
     },
   ];
 
-  let zoneScores = {}; // { [zoneKey]: { people:'', items:{itemId:d}, note:'' } }
+  let zoneScores = {}; // { [zoneKey]: { people:'', items:{itemId:[d,d,...]}, note:'' } }
 
   function itemId(zoneKey, subIdx, itemIdx){ return `${zoneKey}__${subIdx}__${itemIdx}`; }
+  function itemArr(entry, id){
+    const v = entry.items[id];
+    return Array.isArray(v) ? v : (v ? [v] : []);
+  }
+  function itemSum(entry, id){
+    return itemArr(entry, id).reduce((a,b)=> a+b, 0);
+  }
 
   async function loadZoneScores(month){
     const raw = await storageGet('zoneScores:' + month, false);
@@ -863,6 +895,9 @@
       if(zoneScores[z.key].people === undefined) zoneScores[z.key].people = z.people;
       if(!zoneScores[z.key].items) zoneScores[z.key].items = {};
       if(zoneScores[z.key].note === undefined) zoneScores[z.key].note = '';
+      // Older saves stored one number per item; upgrade to arrays so levels can stack.
+      const items = zoneScores[z.key].items;
+      for(const k in items){ if(typeof items[k] === 'number'){ items[k] = items[k] ? [items[k]] : []; } }
     }
   }
   async function saveZoneScores(){ await storageSet('zoneScores:' + currentMonth, JSON.stringify(zoneScores), false); }
@@ -877,8 +912,7 @@
     let sum = 0;
     zone.subareas.forEach((sa, sIdx) => {
       sa.items.forEach((it, iIdx) => {
-        const v = entry.items[itemId(zone.key, sIdx, iIdx)];
-        if(v) sum += v;
+        sum += itemSum(entry, itemId(zone.key, sIdx, iIdx));
       });
     });
     return sum;
@@ -899,15 +933,16 @@
     const subareasHTML = zone.subareas.map((sa, sIdx) => {
       const itemsHTML = sa.items.map((itText, iIdx) => {
         const id = itemId(zone.key, sIdx, iIdx);
-        const curVal = entry.items[id] || 0;
-        const okSel = curVal === 0 ? 'selected' : '';
+        const selArr = itemArr(entry, id);
+        const sum = itemSum(entry, id);
+        const okSel = selArr.length === 0 ? 'selected' : '';
         const btns = [
           `<button type="button" class="opt-btn ok ${okSel}" data-zone="${zone.key}" data-item="${id}" data-d="0">OK<span class="d">0</span></button>`
         ].concat(SEVERITY.map(lv => {
-          const sel = curVal === lv.d ? 'selected' : '';
+          const sel = selArr.includes(lv.d) ? 'selected' : '';
           return `<button type="button" class="opt-btn sel-${lv.d} ${sel}" data-zone="${zone.key}" data-item="${id}" data-d="${lv.d}">${lv.label}<span class="d">−${lv.d}</span></button>`;
         })).join('');
-        const curLabel = curVal ? `<span class="cur" style="color:${curVal>=15?'var(--fail)':'var(--caution)'}">−${curVal}</span>` : '';
+        const curLabel = sum ? `<span class="cur" style="color:${sum>=15?'var(--fail)':'var(--caution)'}">−${sum}</span>` : '';
         return `
           <div class="item-row">
             <div class="item-label">${escapeAttr(itText)} ${curLabel}</div>
@@ -996,10 +1031,12 @@
     if(!btn) return;
     const zoneKey = btn.dataset.zone, id = btn.dataset.item, d = parseInt(btn.dataset.d, 10);
     const entry = zoneScores[zoneKey];
-    if(d === 0){ delete entry.items[id]; }
+    if(d === 0){ entry.items[id] = []; }
     else {
-      entry.items[id] = (entry.items[id] === d) ? undefined : d;
-      if(entry.items[id] === undefined) delete entry.items[id];
+      const arr = itemArr(entry, id);
+      const idx = arr.indexOf(d);
+      if(idx >= 0){ arr.splice(idx, 1); } else { arr.push(d); }
+      entry.items[id] = arr;
     }
     await saveZoneScores();
     updateOneZoneCard(zoneKey);
