@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>宿舍快速評分</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#E7DEC7;
+    --paper-dark:#DCD1B4;
+    --ink:#26221C;
+    --ink-soft:#5A5348;
+    --panel:#1B1D1F;
+    --panel-soft:#2B2E31;
+    --steel:#5B6B77;
+    --pass:#2F6B4F;
+    --pass-bg:#DCE9DF;
+    --caution:#B4791E;
+    --caution-bg:#F1E2C4;
+    --fail:#A63A2E;
+    --fail-bg:#F0DAD3;
+    --line:#C9BD9E;
+    --white-ish:#FBF8F0;
+    --zone:#3C5A73;
+    --zone-bg:#D9E2E8;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0;
+    background:var(--panel);
+    font-family:'Noto Sans TC',sans-serif;
+    color:var(--ink);
+    -webkit-tap-highlight-color:transparent;
+    touch-action:manipulation;
+  }
+  /* iOS Safari auto-zooms any input/select under 16px on focus — keep all form fields at 16px */
+  input, select, textarea, button{ font-size:16px; touch-action:manipulation; }
+  .mono{font-family:'JetBrains Mono',monospace;}
+  .hidden{display:none !important;}
+
+  /* ===== Top control panel ===== */
+  header.topbar{
+    position:sticky; top:0; z-index:20;
+    background:var(--panel);
+    color:var(--white-ish);
+    padding:14px 16px 12px;
+    border-bottom:3px solid #000;
+  }
+  .topbar-row{
+    display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+  }
+  .brand h1{
+    font-size:17px; font-weight:900; letter-spacing:.5px; margin:0;
+  }
+  .brand span.sub{
+    font-size:10.5px; color:#B9B2A0; font-family:'JetBrains Mono',monospace; letter-spacing:1px;
+  }
+  .month-field{
+    display:flex; align-items:center; gap:6px;
+    background:var(--panel-soft); border:1px solid #444; border-radius:4px; padding:5px 8px;
+  }
+  .month-field label{font-size:10.5px;color:#B9B2A0;font-family:'JetBrains Mono',monospace;}
+  .month-field input{
+    background:transparent;border:none;color:var(--white-ish);font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:600; width:112px;
+  }
+  .month-field input:focus{outline:none;}
+
+  .tabs{display:flex; gap:6px; margin-top:10px;}
+  .tab-btn{
+    flex:1; min-height:44px; padding:9px 6px; border-radius:6px; border:1px solid #444;
+    background:var(--panel-soft); color:#B9B2A0; font-weight:700; font-size:12.5px;
+    cursor:pointer; font-family:'JetBrains Mono',monospace; letter-spacing:.5px;
+  }
+  .tab-btn.active.room{background:var(--pass); color:#fff; border-color:var(--pass);}
+  .tab-btn.active.zone{background:var(--zone); color:#fff; border-color:var(--zone);}
+
+  .stat-strip{
+    margin-top:10px; display:flex; gap:8px; overflow-x:auto; padding-bottom:2px;
+  }
+  .stat-chip{
+    flex:0 0 auto;
+    background:var(--panel-soft); border:1px solid #444; border-radius:6px;
+    padding:6px 10px; text-align:center; min-width:64px;
+  }
+  .stat-chip .n{font-family:'JetBrains Mono',monospace;font-weight:800;font-size:16px;}
+  .stat-chip .l{font-size:9.5px;color:#B9B2A0;margin-top:1px;}
+  .stat-chip.pass .n{color:#7FCB9F;}
+  .stat-chip.caution .n{color:#E4B75C;}
+  .stat-chip.fail .n{color:#E48577;}
+
+  /* ===== Legend ===== */
+  .legend{
+    display:flex; gap:10px; flex-wrap:wrap; padding:10px 16px; background:var(--paper-dark);
+    font-size:11px; color:var(--ink-soft); border-bottom:1px dashed var(--line);
+  }
+  .legend b{color:var(--ink);}
+  .legend .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle;}
+  .dot.pass{background:var(--pass);}
+  .dot.caution{background:var(--caution);}
+  .dot.fail{background:var(--fail);}
+
+  main{
+    max-width:640px; margin:0 auto; padding:16px 12px 170px;
+  }
+
+  /* ===== Room grouping ===== */
+  .room-group{margin-bottom:22px;}
+  .room-group h2{
+    font-family:'JetBrains Mono',monospace; font-size:13px; font-weight:800;
+    color:var(--white-ish); background:var(--steel); display:inline-block;
+    padding:3px 10px; border-radius:3px 3px 0 0; margin:0 0 -1px 8px; letter-spacing:1px;
+  }
+
+  /* ===== QC Tag card (shared look) ===== */
+  .tag{
+    position:relative;
+    background:var(--paper);
+    border:1.5px solid var(--ink);
+    border-radius:10px;
+    padding:18px 14px 14px;
+    margin-bottom:14px;
+    box-shadow:3px 3px 0 rgba(0,0,0,0.18);
+  }
+  .tag::before{
+    content:"";
+    position:absolute; top:-8px; left:24px;
+    width:16px;height:16px; border-radius:50%;
+    background:var(--panel);
+    border:2px solid #000;
+  }
+  .tag.band-pass{border-left:6px solid var(--pass);}
+  .tag.band-caution{border-left:6px solid var(--caution);}
+  .tag.band-fail{border-left:6px solid var(--fail);}
+
+  .tag-head{
+    display:flex; align-items:flex-start; justify-content:space-between; gap:10px;
+    padding-bottom:10px; margin-bottom:10px;
+    border-bottom:1.5px dashed var(--line);
+  }
+  .tag-id{
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+  }
+  .roombed-inputs{display:flex; gap:4px;}
+  .roombed-inputs input{
+    width:52px; font-family:'JetBrains Mono',monospace; font-weight:700; font-size:16px;
+    background:var(--white-ish); border:1px solid var(--line); border-radius:4px; padding:8px 4px; text-align:center;
+    color:var(--ink);
+  }
+  .roombed-inputs input.bed{width:36px;}
+  .sep{color:var(--ink-soft); font-family:'JetBrains Mono',monospace;}
+  .name-input{
+    font-family:'Noto Sans TC',sans-serif; font-weight:700; font-size:16px;
+    background:var(--white-ish); border:1px solid var(--line); border-radius:4px;
+    padding:8px 8px; min-width:96px; color:var(--ink);
+  }
+  .del-btn{
+    background:none; border:none; color:var(--ink-soft); font-size:20px; cursor:pointer; padding:4px 8px;
+    line-height:1; min-width:36px; min-height:36px; display:inline-flex; align-items:center; justify-content:center;
+  }
+  .del-btn:active{color:var(--fail);}
+
+  .score-stamp{
+    flex:0 0 auto;
+    width:64px; height:64px; border-radius:50%;
+    border:3px double currentColor;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    transform:rotate(-8deg);
+    font-family:'JetBrains Mono',monospace;
+  }
+  .score-stamp .sv{font-size:18px; font-weight:800; line-height:1;}
+  .score-stamp .sl{font-size:8px; letter-spacing:1px; margin-top:1px;}
+  .score-stamp.band-pass{color:var(--pass); background:var(--pass-bg);}
+  .score-stamp.band-caution{color:var(--caution); background:var(--caution-bg);}
+  .score-stamp.band-fail{color:var(--fail); background:var(--fail-bg);}
+  @keyframes stampPop{
+    0%{transform:rotate(-8deg) scale(1.5); opacity:0;}
+    60%{transform:rotate(-8deg) scale(0.92);}
+    100%{transform:rotate(-8deg) scale(1); opacity:1;}
+  }
+  .score-stamp.pop{animation:stampPop .28s ease-out;}
+
+  .cat-row{margin-bottom:9px;}
+  .cat-row:last-child{margin-bottom:0;}
+  .cat-label{
+    font-size:11.5px; font-weight:700; color:var(--ink-soft); margin-bottom:4px;
+    display:flex; align-items:center; gap:6px;
+  }
+  .cat-label .cur{
+    font-family:'JetBrains Mono',monospace; font-size:10.5px; font-weight:800;
+  }
+  .btn-row{display:flex; gap:6px; flex-wrap:wrap;}
+  .opt-btn{
+    flex:1 1 auto; min-width:64px; min-height:44px;
+    border:1.5px solid var(--line); background:var(--white-ish);
+    border-radius:6px; padding:8px 7px; cursor:pointer;
+    font-family:'Noto Sans TC',sans-serif; font-size:11px; line-height:1.3; color:var(--ink);
+    text-align:center; transition:transform .08s ease;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+  }
+  .opt-btn:active{transform:scale(0.96);}
+  .opt-btn .d{
+    display:block; font-family:'JetBrains Mono',monospace; font-weight:800; font-size:11.5px; margin-top:3px;
+  }
+  .opt-btn.ok{font-weight:700;}
+  .opt-btn.ok.selected{background:var(--pass); border-color:var(--pass); color:#fff;}
+  .opt-btn.sel-5.selected{background:#F1E2C4; border-color:var(--caution); color:#7A5210;}
+  .opt-btn.sel-10.selected{background:#EED2A0; border-color:var(--caution); color:#7A5210;}
+  .opt-btn.sel-15.selected{background:#E8B98B; border-color:var(--fail); color:#7A2A1E;}
+  .opt-btn.sel-20.selected{background:var(--fail); border-color:var(--fail); color:#fff;}
+
+  .note-row{margin-top:10px;}
+  .note-row input{
+    width:100%; font-family:'Noto Sans TC',sans-serif; font-size:16px;
+    background:var(--white-ish); border:1px solid var(--line); border-radius:5px; padding:9px 8px; color:var(--ink);
+  }
+  .note-row input::placeholder{color:#A79E86;}
+
+  .add-room-btn{
+    display:block; width:100%; margin-top:6px;
+    background:transparent; border:2px dashed var(--line); border-radius:10px;
+    padding:14px; color:var(--ink-soft); font-weight:700; font-size:13px; cursor:pointer;
+    min-height:44px;
+  }
+  .add-room-btn:hover{border-color:var(--steel); color:var(--steel);}
+
+  /* ===== Zone card (打掃區域) ===== */
+  .zone-tag{
+    position:relative;
+    background:var(--paper);
+    border:1.5px solid var(--ink);
+    border-radius:10px;
+    padding:20px 14px 14px;
+    margin-bottom:18px;
+    box-shadow:3px 3px 0 rgba(0,0,0,0.18);
+  }
+  .zone-tag::before{
+    content:"";
+    position:absolute; top:-8px; left:28px;
+    width:16px;height:16px; border-radius:50%;
+    background:var(--panel);
+    border:2px solid #000;
+  }
+  .zone-tag.band-pass{border-left:6px solid var(--pass);}
+  .zone-tag.band-caution{border-left:6px solid var(--caution);}
+  .zone-tag.band-fail{border-left:6px solid var(--fail);}
+
+  .zone-head{
+    display:flex; align-items:flex-start; justify-content:space-between; gap:10px;
+    padding-bottom:12px; margin-bottom:12px;
+    border-bottom:1.5px dashed var(--line);
+  }
+  .zone-id{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+  .zone-letter{
+    width:34px; height:34px; border-radius:50%;
+    background:var(--zone); color:#fff; font-family:'JetBrains Mono',monospace;
+    font-weight:800; font-size:16px;
+    display:flex; align-items:center; justify-content:center;
+    flex:0 0 auto;
+  }
+  .zone-meta .range{font-weight:800; font-size:14px; line-height:1.3;}
+  .zone-meta .people-row{display:flex; align-items:center; gap:5px; margin-top:5px;}
+  .zone-meta .people-row label{font-size:10px; color:var(--ink-soft); font-family:'JetBrains Mono',monospace;}
+  .zone-meta input.people-input{
+    font-family:'Noto Sans TC',sans-serif; font-size:16px; font-weight:500;
+    background:var(--white-ish); border:1px solid var(--line); border-radius:4px;
+    padding:7px 8px; min-width:130px; color:var(--ink);
+  }
+  .zone-mult{
+    font-family:'JetBrains Mono',monospace; font-size:9.5px; font-weight:700;
+    color:var(--zone); background:var(--zone-bg); border-radius:4px; padding:1px 5px;
+    margin-left:4px; display:inline-block;
+  }
+
+  .subarea{margin-bottom:14px;}
+  .subarea:last-child{margin-bottom:0;}
+  .subarea h3{
+    font-family:'JetBrains Mono',monospace; font-size:11.5px; font-weight:800;
+    color:#fff; background:var(--zone); display:inline-block;
+    padding:2px 9px; border-radius:3px; margin:0 0 8px 0; letter-spacing:.5px;
+  }
+  .item-row{margin-bottom:9px; padding-left:2px;}
+  .item-row:last-child{margin-bottom:0;}
+  .item-label{
+    font-size:12px; font-weight:600; color:var(--ink); margin-bottom:4px; line-height:1.35;
+    display:flex; align-items:baseline; gap:6px; flex-wrap:wrap;
+  }
+  .item-label .cur{font-family:'JetBrains Mono',monospace; font-size:10.5px; font-weight:800;}
+  .item-label .note-tag{font-size:9.5px; color:var(--ink-soft); font-weight:500;}
+
+  .zone-note-row{margin-top:14px;}
+  .zone-note-row input{
+    width:100%; font-family:'Noto Sans TC',sans-serif; font-size:16px;
+    background:var(--white-ish); border:1px solid var(--line); border-radius:5px; padding:9px 8px; color:var(--ink);
+  }
+
+  /* ===== Bottom action bar ===== */
+  .actionbar{
+    position:fixed; left:0; right:0; bottom:0; z-index:30;
+    background:var(--panel); border-top:3px solid #000;
+    padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+    display:flex; gap:8px; justify-content:center; flex-wrap:wrap;
+  }
+  .actionbar button{
+    flex:1 1 40%; min-height:44px;
+    font-family:'JetBrains Mono',monospace; font-weight:700; font-size:12px;
+    padding:10px 12px; border-radius:6px; border:1px solid #444; cursor:pointer;
+    background:var(--panel-soft); color:var(--white-ish);
+  }
+  .actionbar button.primary{background:var(--pass); border-color:var(--pass); color:#fff;}
+  .actionbar button.primary.zone{background:var(--zone); border-color:var(--zone);}
+  .actionbar button.warn{background:transparent; color:#E48577; border-color:#5a2f2a;}
+  .toast{
+    position:fixed; left:50%; bottom:76px; transform:translateX(-50%);
+    background:var(--white-ish); color:var(--ink); font-size:12.5px; font-weight:700;
+    padding:8px 14px; border-radius:6px; box-shadow:0 4px 12px rgba(0,0,0,.3);
+    z-index:40; opacity:0; pointer-events:none; transition:opacity .2s ease;
+  }
+  .toast.show{opacity:1;}
+
+  .empty-hint{
+    text-align:center; color:#948a6f; font-size:12.5px; padding:30px 10px;
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-row">
+    <div class="brand">
+      <h1>宿舍快速評分</h1>
+      <span class="sub" id="brandSub">房間區域打掃・按鈕扣分</span>
+    </div>
+    <div class="month-field">
+      <label>月份</label>
+      <input type="month" id="monthPicker">
+    </div>
+  </div>
+  <div class="tabs">
+    <button type="button" class="tab-btn room active" data-tab="room">房間評分</button>
+    <button type="button" class="tab-btn zone" data-tab="zone">區域評分 A–F</button>
+  </div>
+  <div class="stat-strip" id="statStrip"></div>
+</header>
+
+<div class="legend" id="legend">
+  <span><b>級距：</b></span>
+  <span><span class="dot pass"></span>90–100 合格</span>
+  <span><span class="dot caution"></span>70–89 注意</span>
+  <span><span class="dot fail"></span>&lt;70 不合格</span>
+</div>
+
+<main>
+  <div id="roomView"></div>
+  <div id="zoneView" class="hidden"></div>
+</main>
+
+<div class="actionbar" id="roomActionbar">
+  <button id="btnAddRoom" type="button">＋ 新增房客</button>
+  <button id="btnCopy" class="primary" type="button">複製表格</button>
+  <button id="btnCSV" type="button">下載 CSV</button>
+  <button id="btnResetMonth" class="warn" type="button">重置本月扣分</button>
+</div>
+
+<div class="actionbar hidden" id="zoneActionbar">
+  <button id="btnZoneCopy" class="primary zone" type="button">複製表格</button>
+  <button id="btnZoneCSV" type="button">下載 CSV</button>
+  <button id="btnZoneReset" class="warn" type="button">重置本月扣分</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ===================== Shared helpers ===================== */
+  function uid(){ return 'r' + Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4); }
+  function monthStr(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'); }
+  function escapeAttr(s){ return String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+  // Data is saved with the browser's localStorage, keyed per device/browser.
+  // It stays put across visits on the same phone/browser, but does NOT sync
+  // across devices, and is lost if the person clears site data or uses
+  // private/incognito mode.
+  const STORAGE_PREFIX = 'domscore:';
+  async function storageGet(key){
+    try{ return localStorage.getItem(STORAGE_PREFIX + key); }
+    catch(e){ return null; }
+  }
+  async function storageSet(key, value){
+    try{ localStorage.setItem(STORAGE_PREFIX + key, value); }
+    catch(e){ console.error('storage set failed', e); showToast('儲存失敗，請重試（可能是瀏覽器隱私模式）'); }
+  }
+  let toastTimer = null;
+  function showToast(msg){
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=> t.classList.remove('show'), 1800);
+  }
+  function band(score){
+    if(score >= 90) return 'pass';
+    if(score >= 70) return 'caution';
+    return 'fail';
+  }
+  function bandLabel(b){
+    return b === 'pass' ? '合格' : (b === 'caution' ? '注意' : '不合格');
+  }
+
+  let currentMonth = monthStr(new Date());
+  let activeTab = 'room';
+
+  /* ===================== ROOM TAB ===================== */
+  const CATEGORIES = [
+    { key:'desktop', label:'桌面', levels:[
+      {d:5,  t:'1–2樣小物（水壺桌墊不扣分）'},
+      {d:10, t:'多樣雜物'},
+      {d:15, t:'有污漬、碎屑、頭髮'},
+      {d:20, t:'整桌雜亂、有垃圾'},
+    ]},
+    { key:'bed', label:'床鋪', levels:[
+      {d:5,  t:'被子未折'},
+      {d:10, t:'凌亂'},
+      {d:15, t:'堆積雜物'},
+      {d:20, t:'有垃圾'},
+    ]},
+    { key:'shelf', label:'書櫃', levels:[
+      {d:5,  t:'一格亂'},
+      {d:10, t:'兩格亂'},
+      {d:15, t:'外溢'},
+      {d:20, t:'雜亂、有垃圾'},
+    ]},
+    { key:'clean', label:'清潔度', levels:[
+      {d:5,  t:'地墊髒'},
+      {d:10, t:'有頭髮／小垃圾'},
+      {d:15, t:'多處髒污／明顯未掃'},
+      {d:20, t:'有食物殘渣／異味'},
+    ]},
+    { key:'tidy', label:'整齊度', levels:[
+      {d:5,  t:'掛東西'},
+      {d:10, t:'椅子未靠'},
+      {d:15, t:'視覺雜亂（地板放東西）'},
+      {d:20, t:'一樓停車櫃子亂'},
+    ]},
+  ];
+
+  const DEFAULT_ROSTER = [
+    {room:'201',bed:'1',name:'帝瓦拉'},
+    {room:'201',bed:'2',name:'韋拉帕'},
+    {room:'201',bed:'3',name:'邦迪'},
+    {room:'202',bed:'1',name:'吳泰'},
+    {room:'202',bed:'2',name:''},
+    {room:'202',bed:'3',name:'奈森'},
+    {room:'203',bed:'1',name:'西能'},
+    {room:'203',bed:'2',name:'柴帕'},
+    {room:'203',bed:'3',name:'阿塔朋'},
+    {room:'301',bed:'1',name:'卡迪亞'},
+    {room:'301',bed:'2',name:'拉塔彭'},
+    {room:'301',bed:'3',name:'旺森'},
+    {room:'302',bed:'1',name:'蘇提南'},
+    {room:'302',bed:'2',name:'維吉'},
+    {room:'302',bed:'3',name:''},
+    {room:'303',bed:'2',name:'比亞南'},
+  ];
+
+  let roster = [];
+  let scores = {};
+
+  async function loadRoster(){
+    const raw = await storageGet('roster', false);
+    if(raw){ try{ roster = JSON.parse(raw); return; }catch(e){} }
+    roster = DEFAULT_ROSTER.map(p => ({ id:uid(), ...p }));
+    await saveRoster();
+  }
+  async function saveRoster(){ await storageSet('roster', JSON.stringify(roster), false); }
+
+  async function loadScores(month){
+    const raw = await storageGet('scores:' + month, false);
+    if(raw){ try{ scores = JSON.parse(raw); return; }catch(e){} }
+    scores = {};
+  }
+  async function saveScores(){ await storageSet('scores:' + currentMonth, JSON.stringify(scores), false); }
+
+  function ensureEntry(id){
+    if(!scores[id]) scores[id] = { sel:{}, note:'' };
+    return scores[id];
+  }
+  function computeScore(id){
+    const e = scores[id];
+    if(!e) return 100;
+    let total = 100;
+    for(const c of CATEGORIES){ const v = e.sel[c.key]; if(v) total -= v; }
+    return Math.max(0, total);
+  }
+  function groupByRoom(){
+    const groups = {}; const order = [];
+    for(const p of roster){
+      const key = p.room || '（未填房號）';
+      if(!groups[key]){ groups[key] = []; order.push(key); }
+      groups[key].push(p);
+    }
+    order.sort((a,b)=> a.localeCompare(b, 'zh-Hant', {numeric:true}));
+    for(const k of order){ groups[k].sort((a,b)=> (a.bed||'').localeCompare(b.bed||'', 'zh-Hant', {numeric:true})); }
+    return {groups, order};
+  }
+  function renderRoomStats(){
+    const strip = document.getElementById('statStrip');
+    let pass=0, caution=0, fail=0;
+    for(const p of roster){ const b = band(computeScore(p.id)); if(b==='pass') pass++; else if(b==='caution') caution++; else fail++; }
+    const total = roster.length;
+    const avg = total ? Math.round(roster.reduce((s,p)=> s + computeScore(p.id), 0) / total) : 0;
+    strip.innerHTML = `
+      <div class="stat-chip"><div class="n">${total}</div><div class="l">人數</div></div>
+      <div class="stat-chip"><div class="n">${avg}</div><div class="l">平均分</div></div>
+      <div class="stat-chip pass"><div class="n">${pass}</div><div class="l">合格</div></div>
+      <div class="stat-chip caution"><div class="n">${caution}</div><div class="l">注意</div></div>
+      <div class="stat-chip fail"><div class="n">${fail}</div><div class="l">不合格</div></div>
+    `;
+  }
+  function tagHTML(p){
+    const entry = ensureEntry(p.id);
+    const score = computeScore(p.id);
+    const b = band(score);
+    const catRows = CATEGORIES.map(c => {
+      const curVal = entry.sel[c.key] || 0;
+      const okSelected = curVal === 0 ? 'selected' : '';
+      const btns = [
+        `<button type="button" class="opt-btn ok ${okSelected}" data-id="${p.id}" data-cat="${c.key}" data-d="0">OK<span class="d">0</span></button>`
+      ].concat(c.levels.map(lv => {
+        const sel = curVal === lv.d ? 'selected' : '';
+        return `<button type="button" class="opt-btn sel-${lv.d} ${sel}" data-id="${p.id}" data-cat="${c.key}" data-d="${lv.d}">${lv.t}<span class="d">−${lv.d}</span></button>`;
+      })).join('');
+      const curLabel = curVal ? `<span class="cur" style="color:${curVal>=15?'var(--fail)':'var(--caution)'}">−${curVal}</span>` : '';
+      return `<div class="cat-row"><div class="cat-label">${c.label} ${curLabel}</div><div class="btn-row">${btns}</div></div>`;
+    }).join('');
+
+    return `
+      <div class="tag band-${b}" data-tag="${p.id}">
+        <div class="tag-head">
+          <div class="tag-id">
+            <div class="roombed-inputs">
+              <input class="mono room" data-id="${p.id}" data-field="room" value="${escapeAttr(p.room)}" placeholder="房號">
+              <span class="sep">–</span>
+              <input class="mono bed" data-id="${p.id}" data-field="bed" value="${escapeAttr(p.bed)}" placeholder="床">
+            </div>
+            <input class="name-input" data-id="${p.id}" data-field="name" value="${escapeAttr(p.name)}" placeholder="姓名">
+            <button class="del-btn" type="button" data-id="${p.id}" data-action="del" title="刪除">✕</button>
+          </div>
+          <div class="score-stamp band-${b}" data-stamp="${p.id}">
+            <div class="sv">${score}</div>
+            <div class="sl">${bandLabel(b)}</div>
+          </div>
+        </div>
+        ${catRows}
+        <div class="note-row">
+          <input type="text" data-id="${p.id}" data-field="note" value="${escapeAttr(entry.note||'')}" placeholder="備註（選填）">
+        </div>
+      </div>`;
+  }
+  function renderRoomView(){
+    const main = document.getElementById('roomView');
+    if(roster.length === 0){
+      main.innerHTML = `<div class="empty-hint">目前沒有房客資料，點下方「＋ 新增房客」開始建立。</div>`;
+    } else {
+      const {groups, order} = groupByRoom();
+      let html = '';
+      for(const room of order){
+        html += `<div class="room-group"><h2>${escapeAttr(room)} 房</h2>`;
+        for(const p of groups[room]){ html += tagHTML(p); }
+        html += `</div>`;
+      }
+      main.innerHTML = html;
+    }
+    if(activeTab === 'room') renderRoomStats();
+  }
+  function updateOneRoomCard(id){
+    const old = document.querySelector(`[data-tag="${id}"]`);
+    if(!old) { renderRoomView(); return; }
+    const p = roster.find(r => r.id === id);
+    if(!p){ renderRoomView(); return; }
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML = tagHTML(p);
+    const fresh = wrapper.firstElementChild;
+    old.replaceWith(fresh);
+    const stamp = fresh.querySelector('[data-stamp]');
+    stamp.classList.add('pop');
+    setTimeout(()=> stamp.classList.remove('pop'), 300);
+    if(activeTab === 'room') renderRoomStats();
+  }
+  function buildRoomRows(){
+    const {groups, order} = groupByRoom();
+    const rows = [['月份','房號','床號','名字','桌面','床鋪','書櫃','清潔','整齊','分數','備註']];
+    for(const room of order){
+      for(const p of groups[room]){
+        const entry = ensureEntry(p.id);
+        const vals = CATEGORIES.map(c => entry.sel[c.key] ? ('-' + entry.sel[c.key]) : '');
+        rows.push([currentMonth, p.room, p.bed, p.name, ...vals, computeScore(p.id), entry.note||'']);
+      }
+    }
+    return rows;
+  }
+
+  document.getElementById('roomView').addEventListener('click', async (e)=>{
+    const btn = e.target.closest('.opt-btn');
+    if(btn){
+      const id = btn.dataset.id, cat = btn.dataset.cat, d = parseInt(btn.dataset.d, 10);
+      const entry = ensureEntry(id);
+      if(d === 0){ delete entry.sel[cat]; }
+      else { entry.sel[cat] = (entry.sel[cat] === d) ? undefined : d; if(entry.sel[cat] === undefined) delete entry.sel[cat]; }
+      await saveScores();
+      updateOneRoomCard(id);
+      return;
+    }
+    const del = e.target.closest('[data-action="del"]');
+    if(del){
+      const id = del.dataset.id;
+      const p = roster.find(r=>r.id===id);
+      const label = p ? `${p.room||''}-${p.bed||''} ${p.name||''}` : '此筆資料';
+      if(confirm(`確定要刪除「${label}」嗎？此動作無法復原。`)){
+        roster = roster.filter(r=>r.id!==id);
+        delete scores[id];
+        await saveRoster();
+        await saveScores();
+        renderRoomView();
+        showToast('已刪除');
+      }
+      return;
+    }
+  });
+  document.getElementById('roomView').addEventListener('input', async (e)=>{
+    const el = e.target;
+    const id = el.dataset.id, field = el.dataset.field;
+    if(!id || !field) return;
+    if(field === 'note'){ ensureEntry(id).note = el.value; await saveScores(); }
+    else { const p = roster.find(r=>r.id===id); if(p){ p[field] = el.value; await saveRoster(); } }
+  });
+  document.getElementById('roomView').addEventListener('change', (e)=>{
+    const el = e.target;
+    if(el.dataset.field === 'room' || el.dataset.field === 'bed'){ renderRoomView(); }
+  });
+  document.getElementById('btnAddRoom').addEventListener('click', async ()=>{
+    const p = { id: uid(), room:'', bed:'', name:'' };
+    roster.push(p);
+    await saveRoster();
+    renderRoomView();
+    const el = document.querySelector(`.tag[data-tag="${p.id}"] input[data-field="room"]`);
+    if(el) el.focus();
+  });
+  document.getElementById('btnResetMonth').addEventListener('click', async ()=>{
+    if(!confirm(`確定要清除 ${currentMonth} 這個月所有人的扣分與備註嗎？房客名單不會被刪除。`)) return;
+    scores = {};
+    await saveScores();
+    renderRoomView();
+    showToast('本月扣分已重置');
+  });
+  document.getElementById('btnCopy').addEventListener('click', async ()=>{
+    const rows = buildRoomRows();
+    const tsv = rows.map(r => r.join('\t')).join('\n');
+    try{ await navigator.clipboard.writeText(tsv); showToast('已複製，可直接貼到 Excel'); }
+    catch(e){ showToast('複製失敗，請改用下載 CSV'); }
+  });
+  document.getElementById('btnCSV').addEventListener('click', ()=>{
+    const rows = buildRoomRows();
+    downloadCSV(rows, `宿舍評分_房間_${currentMonth}.csv`);
+  });
+
+  /* ===================== ZONE TAB (A–F) ===================== */
+  const SEVERITY = [
+    {d:5,  label:'局部問題'},
+    {d:10, label:'多處問題'},
+    {d:15, label:'影響空間'},
+    {d:20, label:'嚴重（垃圾）'},
+  ];
+
+  const ZONE_TEMPLATE = [
+    { key:'A', range:'廚房＋後門空間', people:'旺森、蘇提南、比亞南', multiplier:1.05,
+      subareas:[
+        { name:'廚房', items:[
+          '廚房地板掃地+拖地（無油污、黏膩）',
+          '流理台與爐台是否整潔',
+          '抽油煙機清理',
+          '餐具、鍋具是否歸位整齊',
+          '冰箱表面擦拭、內部整潔',
+          '所有櫃子髒污擦拭',
+        ]},
+        { name:'後門', items:[
+          '雜物、垃圾桶擺放整齊',
+          '地板要掃',
+        ]},
+      ]
+    },
+    { key:'B', range:'1樓廁所＋客廳＋進門走道', people:'西能、維吉', multiplier:1,
+      subareas:[
+        { name:'1樓廁所', items:[
+          '馬桶、洗手台、鏡子',
+          '垃圾桶整理',
+          '地板是否刷乾淨（地板黑垢不計入扣分項）',
+        ]},
+        { name:'客廳＋進門走道', items:[
+          '掃地+拖地、門口地墊清理',
+          '桌椅是否乾淨整齊、勿堆積雜物',
+          '客廳窗台窗戶是否乾淨',
+          '蜘蛛網清理',
+          '冷氣濾網拆洗',
+        ]},
+      ]
+    },
+    { key:'C', range:'前門＋車棚＋1~5樓樓梯＋頂樓', people:'吳太、卡迪亞', multiplier:1,
+      subareas:[
+        { name:'前門＋車棚', items:[
+          '地板要掃、菸灰缸清理',
+          '水槽、雜物要整理',
+        ]},
+        { name:'1~5樓樓梯', items:[
+          '扶手擦拭',
+          '地板掃地+拖地',
+        ]},
+        { name:'頂樓', items:[
+          '地板垃圾、菸灰缸清理',
+          '頂樓監視器鏡頭1個月擦一次',
+        ]},
+      ]
+    },
+    { key:'D', range:'2樓廁所＋2樓公共空間＋2樓垃圾', people:'柴帕、阿塔朋', multiplier:1,
+      subareas:[
+        { name:'2樓廁所', items:[
+          '地板、排水口（地板黑垢不計入扣分項）',
+          '馬桶、小便斗',
+          '洗手台（鏡子、水龍頭、檯面）',
+          '淋浴間、蓮蓬頭',
+          '洗衣機表面擦拭',
+        ]},
+        { name:'2樓公共空間', items:[
+          '垃圾桶清理集中至1樓（視情況）',
+          '地板掃地+拖地',
+        ]},
+      ]
+    },
+    { key:'E', range:'3樓廁所＋3樓公共空間＋3樓垃圾', people:'韋拉帕、帝瓦拉', multiplier:1,
+      subareas:[
+        { name:'3樓廁所', items:[
+          '地板、排水口（地板黑垢不計入扣分項）',
+          '馬桶、小便斗',
+          '洗手台（鏡子、水龍頭、檯面）',
+          '淋浴間、蓮蓬頭',
+          '洗衣機表面擦拭',
+        ]},
+        { name:'3樓公共空間', items:[
+          '垃圾桶清理集中至1樓（視情況）',
+          '地板掃地+拖地',
+        ]},
+      ]
+    },
+    { key:'F', range:'4樓廁所＋4樓公共空間', people:'奈森、拉塔彭', multiplier:0.95,
+      subareas:[
+        { name:'4樓廁所', items:[
+          '地板、排水口（地板黑垢不計入扣分項）',
+          '馬桶、小便斗',
+          '洗手台（鏡子、水龍頭、檯面）',
+          '淋浴間、蓮蓬頭',
+          '洗衣機表面擦拭',
+        ]},
+        { name:'4樓公共空間', items:[
+          '地板掃地+拖地',
+        ]},
+      ]
+    },
+  ];
+
+  let zoneScores = {}; // { [zoneKey]: { people:'', items:{itemId:d}, note:'' } }
+
+  function itemId(zoneKey, subIdx, itemIdx){ return `${zoneKey}__${subIdx}__${itemIdx}`; }
+
+  async function loadZoneScores(month){
+    const raw = await storageGet('zoneScores:' + month, false);
+    if(raw){ try{ zoneScores = JSON.parse(raw); }catch(e){ zoneScores = {}; } }
+    else { zoneScores = {}; }
+    for(const z of ZONE_TEMPLATE){
+      if(!zoneScores[z.key]){ zoneScores[z.key] = { people:z.people, items:{}, note:'' }; }
+      if(zoneScores[z.key].people === undefined) zoneScores[z.key].people = z.people;
+      if(!zoneScores[z.key].items) zoneScores[z.key].items = {};
+      if(zoneScores[z.key].note === undefined) zoneScores[z.key].note = '';
+    }
+  }
+  async function saveZoneScores(){ await storageSet('zoneScores:' + currentMonth, JSON.stringify(zoneScores), false); }
+
+  function itemCount(zone){
+    let n = 0;
+    for(const sa of zone.subareas) n += sa.items.length;
+    return n;
+  }
+  function zoneDeductionSum(zone){
+    const entry = zoneScores[zone.key];
+    let sum = 0;
+    zone.subareas.forEach((sa, sIdx) => {
+      sa.items.forEach((it, iIdx) => {
+        const v = entry.items[itemId(zone.key, sIdx, iIdx)];
+        if(v) sum += v;
+      });
+    });
+    return sum;
+  }
+  function zoneFinalScore(zone){
+    const raw = Math.max(0, 100 - zoneDeductionSum(zone));
+    const final = raw * zone.multiplier;
+    return Math.round(final * 10) / 10;
+  }
+
+  function zoneCardHTML(zone){
+    const entry = zoneScores[zone.key];
+    const score = zoneFinalScore(zone);
+    const b = band(score);
+    const multChip = zone.multiplier !== 1
+      ? `<span class="zone-mult">×${zone.multiplier}</span>` : '';
+
+    const subareasHTML = zone.subareas.map((sa, sIdx) => {
+      const itemsHTML = sa.items.map((itText, iIdx) => {
+        const id = itemId(zone.key, sIdx, iIdx);
+        const curVal = entry.items[id] || 0;
+        const okSel = curVal === 0 ? 'selected' : '';
+        const btns = [
+          `<button type="button" class="opt-btn ok ${okSel}" data-zone="${zone.key}" data-item="${id}" data-d="0">OK<span class="d">0</span></button>`
+        ].concat(SEVERITY.map(lv => {
+          const sel = curVal === lv.d ? 'selected' : '';
+          return `<button type="button" class="opt-btn sel-${lv.d} ${sel}" data-zone="${zone.key}" data-item="${id}" data-d="${lv.d}">${lv.label}<span class="d">−${lv.d}</span></button>`;
+        })).join('');
+        const curLabel = curVal ? `<span class="cur" style="color:${curVal>=15?'var(--fail)':'var(--caution)'}">−${curVal}</span>` : '';
+        return `
+          <div class="item-row">
+            <div class="item-label">${escapeAttr(itText)} ${curLabel}</div>
+            <div class="btn-row">${btns}</div>
+          </div>`;
+      }).join('');
+      return `<div class="subarea"><h3>${escapeAttr(sa.name)}</h3>${itemsHTML}</div>`;
+    }).join('');
+
+    return `
+      <div class="zone-tag band-${b}" data-zonecard="${zone.key}">
+        <div class="zone-head">
+          <div class="zone-id">
+            <div class="zone-letter">${zone.key}</div>
+            <div class="zone-meta">
+              <div class="range">${escapeAttr(zone.range)} ${multChip}</div>
+              <div class="people-row">
+                <label>人員</label>
+                <input class="people-input" type="text" data-zone="${zone.key}" data-field="people" value="${escapeAttr(entry.people)}" placeholder="負責人員">
+              </div>
+            </div>
+          </div>
+          <div class="score-stamp band-${b}" data-zonestamp="${zone.key}">
+            <div class="sv">${score}</div>
+            <div class="sl">${bandLabel(b)}</div>
+          </div>
+        </div>
+        ${subareasHTML}
+        <div class="zone-note-row">
+          <input type="text" data-zone="${zone.key}" data-field="note" value="${escapeAttr(entry.note||'')}" placeholder="備註（選填）">
+        </div>
+      </div>`;
+  }
+
+  function renderZoneView(){
+    const main = document.getElementById('zoneView');
+    let html = '';
+    for(const zone of ZONE_TEMPLATE){ html += zoneCardHTML(zone); }
+    main.innerHTML = html;
+    if(activeTab === 'zone') renderZoneStats();
+  }
+  function updateOneZoneCard(zoneKey){
+    const old = document.querySelector(`[data-zonecard="${zoneKey}"]`);
+    const zone = ZONE_TEMPLATE.find(z => z.key === zoneKey);
+    if(!old || !zone){ renderZoneView(); return; }
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML = zoneCardHTML(zone);
+    const fresh = wrapper.firstElementChild;
+    old.replaceWith(fresh);
+    const stamp = fresh.querySelector('[data-zonestamp]');
+    stamp.classList.add('pop');
+    setTimeout(()=> stamp.classList.remove('pop'), 300);
+    if(activeTab === 'zone') renderZoneStats();
+  }
+  function renderZoneStats(){
+    const strip = document.getElementById('statStrip');
+    let pass=0, caution=0, fail=0;
+    const scoresArr = ZONE_TEMPLATE.map(z => zoneFinalScore(z));
+    scoresArr.forEach(s => { const b = band(s); if(b==='pass') pass++; else if(b==='caution') caution++; else fail++; });
+    const avg = scoresArr.length ? Math.round((scoresArr.reduce((a,b)=>a+b,0) / scoresArr.length) * 10) / 10 : 0;
+    strip.innerHTML = `
+      <div class="stat-chip"><div class="n">${ZONE_TEMPLATE.length}</div><div class="l">分區</div></div>
+      <div class="stat-chip"><div class="n">${avg}</div><div class="l">平均分</div></div>
+      <div class="stat-chip pass"><div class="n">${pass}</div><div class="l">合格</div></div>
+      <div class="stat-chip caution"><div class="n">${caution}</div><div class="l">注意</div></div>
+      <div class="stat-chip fail"><div class="n">${fail}</div><div class="l">不合格</div></div>
+    `;
+  }
+  function buildZoneRows(){
+    const rows = [['月份','區域','範圍','人員','扣分合計','倍率','總分','備註']];
+    for(const zone of ZONE_TEMPLATE){
+      const entry = zoneScores[zone.key];
+      rows.push([
+        currentMonth, zone.key, zone.range, entry.people || '',
+        '-' + zoneDeductionSum(zone), 'x' + zone.multiplier,
+        zoneFinalScore(zone), entry.note || ''
+      ]);
+    }
+    return rows;
+  }
+
+  document.getElementById('zoneView').addEventListener('click', async (e)=>{
+    const btn = e.target.closest('.opt-btn');
+    if(!btn) return;
+    const zoneKey = btn.dataset.zone, id = btn.dataset.item, d = parseInt(btn.dataset.d, 10);
+    const entry = zoneScores[zoneKey];
+    if(d === 0){ delete entry.items[id]; }
+    else {
+      entry.items[id] = (entry.items[id] === d) ? undefined : d;
+      if(entry.items[id] === undefined) delete entry.items[id];
+    }
+    await saveZoneScores();
+    updateOneZoneCard(zoneKey);
+  });
+  document.getElementById('zoneView').addEventListener('input', async (e)=>{
+    const el = e.target;
+    const zoneKey = el.dataset.zone, field = el.dataset.field;
+    if(!zoneKey || !field) return;
+    zoneScores[zoneKey][field] = el.value;
+    await saveZoneScores();
+  });
+  document.getElementById('btnZoneReset').addEventListener('click', async ()=>{
+    if(!confirm(`確定要清除 ${currentMonth} 這個月 A–F 所有分區的扣分與備註嗎？人員與範圍不會被刪除。`)) return;
+    for(const z of ZONE_TEMPLATE){ zoneScores[z.key] = { people: zoneScores[z.key].people, items:{}, note:'' }; }
+    await saveZoneScores();
+    renderZoneView();
+    showToast('本月扣分已重置');
+  });
+  document.getElementById('btnZoneCopy').addEventListener('click', async ()=>{
+    const rows = buildZoneRows();
+    const tsv = rows.map(r => r.join('\t')).join('\n');
+    try{ await navigator.clipboard.writeText(tsv); showToast('已複製，可直接貼到 Excel'); }
+    catch(e){ showToast('複製失敗，請改用下載 CSV'); }
+  });
+  document.getElementById('btnZoneCSV').addEventListener('click', ()=>{
+    const rows = buildZoneRows();
+    downloadCSV(rows, `宿舍評分_區域_${currentMonth}.csv`);
+  });
+
+  /* ===================== Shared: CSV / tabs / month ===================== */
+  function downloadCSV(rows, filename){
+    const csv = rows.map(r => r.map(v => {
+      const s = String(v ?? '');
+      return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s;
+    }).join(',')).join('\n');
+    const blob = new Blob(['\uFEFF' + csv], {type:'text/csv;charset=utf-8;'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+    showToast('CSV 已下載');
+  }
+
+  function setTab(tab){
+    activeTab = tab;
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    document.getElementById('roomView').classList.toggle('hidden', tab !== 'room');
+    document.getElementById('zoneView').classList.toggle('hidden', tab !== 'zone');
+    document.getElementById('roomActionbar').classList.toggle('hidden', tab !== 'room');
+    document.getElementById('zoneActionbar').classList.toggle('hidden', tab !== 'zone');
+    document.getElementById('brandSub').textContent = tab === 'room' ? '房間區域打掃・按鈕扣分' : '打掃區域 A–F・按鈕扣分';
+    if(tab === 'room') renderRoomStats(); else renderZoneStats();
+  }
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.addEventListener('click', ()=> setTab(b.dataset.tab));
+  });
+
+  document.getElementById('monthPicker').addEventListener('change', async (e)=>{
+    currentMonth = e.target.value || monthStr(new Date());
+    await loadScores(currentMonth);
+    await loadZoneScores(currentMonth);
+    renderRoomView();
+    renderZoneView();
+    if(activeTab === 'room') renderRoomStats(); else renderZoneStats();
+  });
+
+  async function init(){
+    document.getElementById('monthPicker').value = currentMonth;
+    await loadRoster();
+    await loadScores(currentMonth);
+    await loadZoneScores(currentMonth);
+    renderRoomView();
+    renderZoneView();
+    setTab('room');
+  }
+  init();
+})();
+</script>
+</body>
+</html>
