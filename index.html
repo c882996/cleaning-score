@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<meta name="googlebot" content="noindex, nofollow">
 <title>宿舍快速評分</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600;800&display=swap" rel="stylesheet">
@@ -105,6 +107,42 @@
   main{
     max-width:640px; margin:0 auto; padding:16px 12px 170px;
   }
+
+  /* ===== Leaderboard ===== */
+  .lb-card{
+    position:relative;
+    background:var(--paper); border:1.5px solid var(--ink); border-radius:10px;
+    padding:16px 14px 14px; margin-bottom:18px;
+    box-shadow:3px 3px 0 rgba(0,0,0,0.18);
+    border-left:6px solid #C9A227;
+  }
+  .lb-card::before{
+    content:"";
+    position:absolute; top:-8px; left:24px;
+    width:16px;height:16px; border-radius:50%;
+    background:var(--panel);
+    border:2px solid #000;
+  }
+  .lb-title{
+    font-family:'JetBrains Mono',monospace; font-weight:800; font-size:13px;
+    letter-spacing:1px; margin-bottom:12px; color:var(--ink);
+    padding-bottom:8px; border-bottom:1.5px dashed var(--line);
+  }
+  .lb-groups{display:flex; flex-direction:column; gap:12px;}
+  .lb-section{}
+  .lb-sec-label{
+    font-size:10.5px; font-weight:800; color:var(--ink-soft); margin-bottom:6px;
+    letter-spacing:.5px; font-family:'JetBrains Mono',monospace;
+  }
+  .lb-item{
+    display:flex; align-items:center; gap:8px; padding:8px 10px;
+    background:var(--white-ish); border:1px solid var(--line); border-radius:6px; margin-bottom:5px;
+  }
+  .lb-item:last-child{margin-bottom:0;}
+  .lb-rank{font-size:17px; flex:0 0 auto; line-height:1;}
+  .lb-name{flex:1; font-size:12.5px; font-weight:700; color:var(--ink); line-height:1.3;}
+  .lb-score{font-family:'JetBrains Mono',monospace; font-weight:800; font-size:15px; color:#9C7A0E;}
+  .lb-empty{font-size:11.5px; color:var(--ink-soft); padding:4px 2px;}
 
   /* ===== Room grouping ===== */
   .room-group{margin-bottom:22px;}
@@ -323,6 +361,45 @@
   .empty-hint{
     text-align:center; color:#948a6f; font-size:12.5px; padding:30px 10px;
   }
+
+  /* ===== Leaderboard ===== */
+  .leaderboard{
+    background:var(--panel-soft);
+    border:1.5px solid #444; border-radius:10px;
+    padding:12px 14px 6px;
+    margin-bottom:18px;
+  }
+  .leaderboard h2{
+    margin:0 0 10px; font-family:'JetBrains Mono',monospace; font-size:11.5px;
+    font-weight:800; letter-spacing:1px; color:#E4B75C;
+    display:flex; align-items:center; gap:6px;
+  }
+  .lb-grid{display:flex; flex-direction:column; gap:8px; margin-bottom:8px;}
+  .lb-row{
+    display:flex; align-items:center; gap:10px;
+    background:var(--paper); border-radius:8px; padding:8px 10px;
+  }
+  .lb-row .rank{
+    flex:0 0 auto; width:26px; height:26px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'JetBrains Mono',monospace; font-weight:800; font-size:12px; color:#fff;
+    background:var(--steel);
+  }
+  .lb-row.gold .rank{background:#C9971F;}
+  .lb-row.silver .rank{background:#8B939B;}
+  .lb-row .lb-tag{
+    flex:0 0 auto; font-family:'JetBrains Mono',monospace; font-size:9.5px; font-weight:700;
+    color:var(--ink-soft); background:var(--paper-dark); border-radius:4px; padding:2px 6px;
+  }
+  .lb-row .lb-name{flex:1 1 auto; font-weight:700; font-size:13px; color:var(--ink); min-width:0;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .lb-row .lb-score{
+    flex:0 0 auto; font-family:'JetBrains Mono',monospace; font-weight:800; font-size:15px;
+  }
+  .lb-row.band-pass .lb-score{color:var(--pass);}
+  .lb-row.band-caution .lb-score{color:var(--caution);}
+  .lb-row.band-fail .lb-score{color:var(--fail);}
+  .lb-empty{color:#948a6f; font-size:11.5px; padding:4px 2px 10px;}
 </style>
 </head>
 <body>
@@ -353,6 +430,7 @@
 </div>
 
 <main>
+  <div id="leaderboard" class="leaderboard"></div>
   <div id="roomView"></div>
   <div id="zoneView" class="hidden"></div>
 </main>
@@ -575,6 +653,7 @@
       main.innerHTML = html;
     }
     if(activeTab === 'room') renderRoomStats();
+    renderLeaderboard();
   }
   function updateOneRoomCard(id){
     const old = document.querySelector(`[data-tag="${id}"]`);
@@ -589,6 +668,7 @@
     stamp.classList.add('pop');
     setTimeout(()=> stamp.classList.remove('pop'), 300);
     if(activeTab === 'room') renderRoomStats();
+    renderLeaderboard();
   }
   function buildRoomRows(){
     const {groups, order} = groupByRoom();
@@ -868,6 +948,7 @@
     for(const zone of ZONE_TEMPLATE){ html += zoneCardHTML(zone); }
     main.innerHTML = html;
     if(activeTab === 'zone') renderZoneStats();
+    renderLeaderboard();
   }
   function updateOneZoneCard(zoneKey){
     const old = document.querySelector(`[data-zonecard="${zoneKey}"]`);
@@ -881,6 +962,7 @@
     stamp.classList.add('pop');
     setTimeout(()=> stamp.classList.remove('pop'), 300);
     if(activeTab === 'zone') renderZoneStats();
+    renderLeaderboard();
   }
   function renderZoneStats(){
     const strip = document.getElementById('statStrip');
@@ -948,6 +1030,56 @@
   });
 
   /* ===================== Shared: CSV / tabs / month ===================== */
+  function renderLeaderboard(){
+    const {groups, order} = groupByRoom();
+
+    const peopleScored = roster.map(p => ({ ...p, score: computeScore(p.id) }))
+      .sort((a,b)=> b.score - a.score)
+      .slice(0,2);
+
+    const roomAverages = order.map(room => {
+      const members = groups[room];
+      const avg = members.length ? Math.round(members.reduce((s,p)=> s + computeScore(p.id), 0) / members.length) : 0;
+      return { room, avg, count: members.length };
+    }).filter(r => r.count > 0).sort((a,b)=> b.avg - a.avg).slice(0,1);
+
+    const zonesScored = ZONE_TEMPLATE.map(z => ({ key:z.key, range:z.range, score: zoneFinalScore(z) }))
+      .sort((a,b)=> b.score - a.score)
+      .slice(0,2);
+
+    function row(rankClass, tag, name, score){
+      const b = band(score);
+      return `<div class="lb-row ${rankClass} band-${b}">
+        <div class="rank">${rankClass==='gold'?1:2}</div>
+        <div class="lb-tag">${tag}</div>
+        <div class="lb-name">${name}</div>
+        <div class="lb-score">${score}</div>
+      </div>`;
+    }
+
+    const peopleHTML = peopleScored.length
+      ? peopleScored.map((p,i)=> row(i===0?'gold':'silver', `${escapeAttr(p.room||'')}-${escapeAttr(p.bed||'')}`, escapeAttr(p.name||'（未命名）'), p.score)).join('')
+      : `<div class="lb-empty">尚無房客資料</div>`;
+    const roomHTML = roomAverages.length
+      ? roomAverages.map((r,i)=> row('gold', '寢室', `${escapeAttr(r.room)} 房`, r.avg)).join('')
+      : `<div class="lb-empty">尚無房間資料</div>`;
+    const zoneHTML = zonesScored.length
+      ? zonesScored.map((z,i)=> row(i===0?'gold':'silver', `${z.key} 區`, escapeAttr(z.range), z.score)).join('')
+      : `<div class="lb-empty">尚無區域資料</div>`;
+
+    const el = document.getElementById('leaderboard');
+    if(el){
+      el.innerHTML = `
+        <h2>🏆 個人最高分 Top 2</h2>
+        <div class="lb-grid">${peopleHTML}</div>
+        <h2>🏆 寢室最高分 Top 1</h2>
+        <div class="lb-grid">${roomHTML}</div>
+        <h2>🏆 區域最高分 Top 2</h2>
+        <div class="lb-grid">${zoneHTML}</div>
+      `;
+    }
+  }
+
   function downloadCSV(rows, filename){
     const csv = rows.map(r => r.map(v => {
       const s = String(v ?? '');
