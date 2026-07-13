@@ -1033,12 +1033,13 @@
   function renderLeaderboard(){
     const {groups, order} = groupByRoom();
 
-    const peopleScored = roster.map(p => ({ ...p, score: computeScore(p.id) }))
+    const peopleScored = roster.filter(p => p.name && p.name.trim())
+      .map(p => ({ ...p, score: computeScore(p.id) }))
       .sort((a,b)=> b.score - a.score)
       .slice(0,2);
 
     const roomAverages = order.map(room => {
-      const members = groups[room];
+      const members = groups[room].filter(p => p.name && p.name.trim());
       const avg = members.length ? Math.round(members.reduce((s,p)=> s + computeScore(p.id), 0) / members.length) : 0;
       return { room, avg, count: members.length };
     }).filter(r => r.count > 0).sort((a,b)=> b.avg - a.avg).slice(0,1);
